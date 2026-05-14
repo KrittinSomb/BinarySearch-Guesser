@@ -27,7 +27,15 @@ int search_active = 0;
 
 // Handles
 HWND hEditMin, hEditMax, hBtnRecommend, hBtnGreater, hBtnLess, hStaticGuess, hBtnReset;
-HFONT hFont;
+HFONT hFont, hFontBtn, hFontLarge;
+
+// Colors & Brushes
+COLORREF bg_color = RGB(18, 18, 18);
+COLORREF fg_color = RGB(220, 220, 220);
+COLORREF edit_bg_color = RGB(40, 40, 40);
+COLORREF edit_fg_color = RGB(255, 255, 255);
+HBRUSH hBgBrush = NULL;
+HBRUSH hEditBgBrush = NULL;
 
 void UpdateGuessDisplay(HWND hwnd) {
     TCHAR buffer[64];
@@ -49,69 +57,163 @@ void UpdateGuessDisplay(HWND hwnd) {
         // Show Reset button only when found (Min == Max)
         if (current_min == current_max) {
             ShowWindow(hBtnReset, SW_SHOW);
-            SetWindowPos(hwnd, NULL, 0, 0, 420, 300, SWP_NOMOVE | SWP_NOZORDER);
+            ShowWindow(hBtnGreater, SW_HIDE);
+            ShowWindow(hBtnLess, SW_HIDE);
+            SetWindowPos(hwnd, NULL, 0, 0, 500, 360, SWP_NOMOVE | SWP_NOZORDER);
         } else {
             ShowWindow(hBtnReset, SW_HIDE);
-            SetWindowPos(hwnd, NULL, 0, 0, 420, 260, SWP_NOMOVE | SWP_NOZORDER);
+            ShowWindow(hBtnGreater, SW_SHOW);
+            ShowWindow(hBtnLess, SW_SHOW);
+            SetWindowPos(hwnd, NULL, 0, 0, 500, 290, SWP_NOMOVE | SWP_NOZORDER);
         }
     } else {
         _sntprintf(buffer, 64, _T("-"));
         ShowWindow(hBtnReset, SW_HIDE);
-        SetWindowPos(hwnd, NULL, 0, 0, 420, 260, SWP_NOMOVE | SWP_NOZORDER);
+        ShowWindow(hBtnGreater, SW_SHOW);
+        ShowWindow(hBtnLess, SW_SHOW);
+        SetWindowPos(hwnd, NULL, 0, 0, 500, 290, SWP_NOMOVE | SWP_NOZORDER);
     }
     SetWindowText(hStaticGuess, buffer);
+}
+
+// Function to darken a color slightly
+COLORREF DarkenColor(COLORREF color) {
+    int r = GetRValue(color) * 0.7;
+    int g = GetGValue(color) * 0.7;
+    int b = GetBValue(color) * 0.7;
+    return RGB(r, g, b);
 }
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_CREATE: {
-            // ... (font and labels creation same as before)
+            hBgBrush = CreateSolidBrush(bg_color);
+            hEditBgBrush = CreateSolidBrush(edit_bg_color);
+
             hFont = CreateFont(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 
+                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 
+                               DEFAULT_PITCH | FF_SWISS, _T("Segoe UI"));
+            hFontBtn = CreateFont(22, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 
+                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 
+                               DEFAULT_PITCH | FF_SWISS, _T("Segoe UI"));
+            hFontLarge = CreateFont(36, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 
                                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, 
                                DEFAULT_PITCH | FF_SWISS, _T("Segoe UI"));
 
             // Labels
-            HWND hLabelMin = CreateWindow(_T("STATIC"), _T("Min"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
-                          50, 20, 120, 20, hwnd, NULL, NULL, NULL);
-            HWND hLabelMax = CreateWindow(_T("STATIC"), _T("Max"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
-                          240, 20, 120, 20, hwnd, NULL, NULL, NULL);
+            HWND hLabelMin = CreateWindow(_T("STATIC"), _T("MINIMUM"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
+                          60, 20, 150, 25, hwnd, NULL, NULL, NULL);
+            HWND hLabelMax = CreateWindow(_T("STATIC"), _T("MAXIMUM"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
+                          270, 20, 150, 25, hwnd, NULL, NULL, NULL);
             SendMessage(hLabelMin, WM_SETFONT, (WPARAM)hFont, TRUE);
             SendMessage(hLabelMax, WM_SETFONT, (WPARAM)hFont, TRUE);
 
             // Inputs
             hEditMin = CreateWindow(_T("EDIT"), _T("1"), WS_VISIBLE | WS_CHILD | WS_BORDER | ES_NUMBER | ES_CENTER, 
-                          50, 45, 120, 25, hwnd, (HMENU)ID_EDIT_MIN, NULL, NULL);
-            CreateWindow(_T("STATIC"), _T("-"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
-                          170, 48, 70, 20, hwnd, NULL, NULL, NULL);
+                          60, 50, 150, 45, hwnd, (HMENU)ID_EDIT_MIN, NULL, NULL);
+            HWND hDash = CreateWindow(_T("STATIC"), _T("-"), WS_VISIBLE | WS_CHILD | SS_CENTER, 
+                          210, 50, 60, 45, hwnd, NULL, NULL, NULL);
             hEditMax = CreateWindow(_T("EDIT"), _T("9999"), WS_VISIBLE | WS_CHILD | WS_BORDER | ES_NUMBER | ES_CENTER, 
-                          240, 45, 120, 25, hwnd, (HMENU)ID_EDIT_MAX, NULL, NULL);
-            SendMessage(hEditMin, WM_SETFONT, (WPARAM)hFont, TRUE);
-            SendMessage(hEditMax, WM_SETFONT, (WPARAM)hFont, TRUE);
+                          270, 50, 150, 45, hwnd, (HMENU)ID_EDIT_MAX, NULL, NULL);
+            SendMessage(hEditMin, WM_SETFONT, (WPARAM)hFontLarge, TRUE);
+            SendMessage(hDash, WM_SETFONT, (WPARAM)hFontLarge, TRUE);
+            SendMessage(hEditMax, WM_SETFONT, (WPARAM)hFontLarge, TRUE);
 
             // Recommend Button
-            hBtnRecommend = CreateWindow(_T("BUTTON"), _T("Recommend"), WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 
-                          130, 90, 150, 35, hwnd, (HMENU)ID_BTN_RECOMMEND, NULL, NULL);
-            SendMessage(hBtnRecommend, WM_SETFONT, (WPARAM)hFont, TRUE);
+            hBtnRecommend = CreateWindow(_T("BUTTON"), _T("RECOMMEND"), WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 
+                          140, 110, 200, 45, hwnd, (HMENU)ID_BTN_RECOMMEND, NULL, NULL);
+
+            // Left (Less) Button
+            hBtnLess = CreateWindow(_T("BUTTON"), _T("<\nLESS"), WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 
+                          30, 175, 120, 60, hwnd, (HMENU)ID_BTN_LESS, NULL, NULL);
+            
+            // Middle (Guess Text)
+            hStaticGuess = CreateWindow(_T("STATIC"), _T("-"), WS_VISIBLE | WS_CHILD | SS_CENTER | SS_CENTERIMAGE, 
+                          160, 175, 160, 60, hwnd, (HMENU)ID_STATIC_GUESS, NULL, NULL);
+            
+            // Right (Greater) Button
+            hBtnGreater = CreateWindow(_T("BUTTON"), _T(">\nGREATER"), WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, 
+                          330, 175, 120, 60, hwnd, (HMENU)ID_BTN_GREATER, NULL, NULL);
 
             // Reset Button (Hidden by default)
-            hBtnReset = CreateWindow(_T("BUTTON"), _T("Reset"), WS_CHILD | BS_PUSHBUTTON, 
-                          150, 210, 120, 30, hwnd, (HMENU)ID_BTN_RESET, NULL, NULL);
-            SendMessage(hBtnReset, WM_SETFONT, (WPARAM)hFont, TRUE);
+            hBtnReset = CreateWindow(_T("BUTTON"), _T("RESTART"), WS_CHILD | BS_OWNERDRAW, 
+                          175, 250, 130, 45, hwnd, (HMENU)ID_BTN_RESET, NULL, NULL);
 
-            // Multi-line Buttons (Greater/Less)
-            hBtnGreater = CreateWindow(_T("BUTTON"), _T(">\nGreater"), WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_MULTILINE, 
-                          20, 150, 90, 50, hwnd, (HMENU)ID_BTN_GREATER, NULL, NULL);
+            SendMessage(hStaticGuess, WM_SETFONT, (WPARAM)hFontLarge, TRUE);
+
+            break;
+        }
+        case WM_CTLCOLOREDIT: {
+            HDC hdc = (HDC)wParam;
+            SetBkColor(hdc, edit_bg_color);
+            SetTextColor(hdc, edit_fg_color);
+            return (LRESULT)hEditBgBrush;
+        }
+        case WM_CTLCOLORSTATIC: {
+            HDC hdc = (HDC)wParam;
+            HWND hCtl = (HWND)lParam;
+            SetBkMode(hdc, TRANSPARENT);
             
-            hStaticGuess = CreateWindow(_T("STATIC"), _T("-"), WS_VISIBLE | WS_CHILD | SS_CENTER | SS_CENTERIMAGE | WS_BORDER, 
-                          115, 155, 180, 40, hwnd, (HMENU)ID_STATIC_GUESS, NULL, NULL);
-            
-            hBtnLess = CreateWindow(_T("BUTTON"), _T("<\nLess"), WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_MULTILINE, 
-                          300, 150, 90, 50, hwnd, (HMENU)ID_BTN_LESS, NULL, NULL);
+            if (hCtl == hStaticGuess) {
+                SetTextColor(hdc, RGB(187, 134, 252)); // Purple accent for current guess
+            } else {
+                SetTextColor(hdc, fg_color);
+            }
+            return (LRESULT)hBgBrush;
+        }
+        case WM_DRAWITEM: {
+            LPDRAWITEMSTRUCT pdis = (LPDRAWITEMSTRUCT)lParam;
+            if (pdis->CtlType == ODT_BUTTON) {
+                HDC hdc = pdis->hDC;
+                RECT rect = pdis->rcItem;
+                int wmId = pdis->CtlID;
+                
+                COLORREF btnColor = RGB(187, 134, 252); // Recommend (Purple)
+                if (wmId == ID_BTN_RESET) btnColor = RGB(207, 102, 121); // Reset (Pink)
+                else if (wmId == ID_BTN_GREATER) btnColor = RGB(3, 218, 198); // Teal
+                else if (wmId == ID_BTN_LESS) btnColor = RGB(255, 183, 77); // Orange
+                
+                if (pdis->itemState & ODS_SELECTED) {
+                    btnColor = DarkenColor(btnColor);
+                }
 
-            SendMessage(hBtnGreater, WM_SETFONT, (WPARAM)hFont, TRUE);
-            SendMessage(hStaticGuess, WM_SETFONT, (WPARAM)hFont, TRUE);
-            SendMessage(hBtnLess, WM_SETFONT, (WPARAM)hFont, TRUE);
+                // Fill background to clean up corners before drawing rounded rect
+                FillRect(hdc, &rect, hBgBrush);
 
+                HBRUSH hBrush = CreateSolidBrush(btnColor);
+                HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, hBrush);
+                HPEN hPen = CreatePen(PS_SOLID, 1, btnColor);
+                HPEN hOldPen = (HPEN)SelectObject(hdc, hPen);
+
+                RoundRect(hdc, rect.left, rect.top, rect.right, rect.bottom, 15, 15);
+
+                SelectObject(hdc, hOldBrush);
+                SelectObject(hdc, hOldPen);
+                DeleteObject(hBrush);
+                DeleteObject(hPen);
+
+                SetBkMode(hdc, TRANSPARENT);
+                SetTextColor(hdc, RGB(18, 18, 18)); // Dark text for bright buttons
+                
+                TCHAR btnText[64];
+                GetWindowText(pdis->hwndItem, btnText, 64);
+                
+                HFONT hOldFont = (HFONT)SelectObject(hdc, hFontBtn);
+                
+                // Calculate height of multiline text and center vertically
+                RECT textRect = rect;
+                DrawText(hdc, btnText, -1, &textRect, DT_CALCRECT | DT_CENTER);
+                int textHeight = textRect.bottom - textRect.top;
+                textRect = rect;
+                textRect.top = rect.top + (rect.bottom - rect.top - textHeight) / 2;
+                textRect.bottom = textRect.top + textHeight;
+
+                DrawText(hdc, btnText, -1, &textRect, DT_CENTER);
+                
+                SelectObject(hdc, hOldFont);
+
+                return TRUE;
+            }
             break;
         }
         case WM_COMMAND: {
@@ -151,6 +253,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             break;
         }
         case WM_DESTROY:
+            if (hBgBrush) DeleteObject(hBgBrush);
+            if (hEditBgBrush) DeleteObject(hEditBgBrush);
+            if (hFont) DeleteObject(hFont);
+            if (hFontBtn) DeleteObject(hFontBtn);
+            if (hFontLarge) DeleteObject(hFontLarge);
             PostQuitMessage(0);
             return 0;
     }
@@ -164,7 +271,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     wc.lpfnWndProc = WindowProc;
     wc.hInstance = hInstance;
     wc.lpszClassName = CLASS_NAME;
-    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.hbrBackground = CreateSolidBrush(RGB(18, 18, 18)); // Set background color
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
 
     RegisterClass(&wc);
@@ -172,7 +279,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     HWND hwnd = CreateWindowEx(
         0, CLASS_NAME, _T("Binary Search Guesser"),
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 420, 260,
+        CW_USEDEFAULT, CW_USEDEFAULT, 500, 290,
         NULL, NULL, hInstance, NULL
     );
 
